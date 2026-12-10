@@ -253,6 +253,52 @@
             }
           },
           {
+            "id": "jev-1.14",
+            "name": "Jev 1.14",
+            "baseUrl": "https://opencode.ai/zen/go/v1",
+            "inference": {
+              "chat": false,
+              "decision": {
+                "protocol": "typesafe-systemone",
+                "input": ["text"],
+                "questions": {
+                  "boolean": {
+                    "probabilities": "boolean",
+                    "abstention": false
+                  },
+                  "choice": {
+                    "probabilities": "provider-defined",
+                    "abstention": false,
+                    "minOptions": 2,
+                    "maxOptions": 255
+                  },
+                  "score": {
+                    "probabilities": "provider-defined",
+                    "abstention": false,
+                    "minOptions": 2,
+                    "maxOptions": 10
+                  }
+                },
+                "reasoning": {
+                  "modes": ["auto"]
+                },
+                "confidence": "provider-specific",
+                "limits": {
+                  "maxRequestTokens": 64000,
+                  "maxStateAndQuestionTokens": 32000
+                },
+                "billing": {
+                  "unit": "tokens",
+                  "source": "provider-docs",
+                  "usdPerMillion": {
+                    "input": 0.042,
+                    "output": 0
+                  }
+                }
+              }
+            }
+          },
+          {
             "id": "kev-latest",
             "name": "Kev (local server)",
             "inference": {
