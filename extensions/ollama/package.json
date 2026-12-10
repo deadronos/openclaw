@@ -5,7 +5,8 @@
   "description": "OpenClaw Ollama provider plugin",
   "type": "module",
   "dependencies": {
-    "typebox": "1.4.5"
+    "typebox": "1.4.5",
+    "@openclaw/model-catalog-core": "workspace:*"
   },
   "devDependencies": {
     "@openclaw/plugin-sdk": "workspace:*"
