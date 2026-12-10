@@ -1325,6 +1325,54 @@ def report():
       expect(result.stdout).toContain("Elevation artifact verified");
     },
   );
+
+  cases("completes stderr logging when stderr is non-blocking and backpressured", async (mac) => {
+    const fixture = await materializationFixture(mac, false);
+    const runner = [
+      "import os, subprocess, sys, threading, time",
+      "r, w = os.pipe()",
+      "os.set_blocking(w, False)",
+      "while True:",
+      "    try:",
+      "        os.write(w, b' ' * 4096)",
+      "    except BlockingIOError:",
+      "        break",
+      "captured = []",
+      "def drain():",
+      "    time.sleep(0.05)",
+      "    while True:",
+      "        chunk = os.read(r, 65536)",
+      "        if not chunk:",
+      "            break",
+      "        captured.append(chunk)",
+      "    os.close(r)",
+      "thread = threading.Thread(target=drain)",
+      "thread.start()",
+      "proc = subprocess.run(['/usr/bin/python3', '-B', *sys.argv[1:]], stderr=w)",
+      "os.close(w)",
+      "thread.join()",
+      "sys.stderr.write(b''.join(captured).decode().lstrip())",
+      "sys.exit(proc.returncode)",
+    ].join("\n");
+    const result = expectExit(
+      await mac.run(
+        "/usr/bin/python3",
+        [
+          "-B",
+          "-c",
+          runner,
+          materializer,
+          fixture.source,
+          fixture.destination,
+          fixture.parent,
+          "arm64",
+        ],
+        { encoding: "utf8", env: { HOME: fixture.root, TMPDIR: fixture.root, PATH: systemPath } },
+      ),
+    );
+    expect(result.stderr).toContain("Omitting native");
+    expect(result.stderr).toContain("Materialized arm64 runtime:");
+  });
 });
 
 describe("Mac app runtime publication", () => {

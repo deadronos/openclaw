@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import select
 import shutil
 import stat
 import subprocess
@@ -204,7 +205,7 @@ def materialize(source, destination, parent, architectures):
                 del entries[entry.parts]
                 omitted += 1
                 if omitted <= 40:
-                    print(f"Omitting native {json.dumps('/'.join(entry.parts))}: {reason[:240]}", file=sys.stderr)
+                    log_stderr(f"Omitting native {json.dumps('/'.join(entry.parts))}: {reason[:240]}")
         handles.close()
         batch.clear()
 
@@ -256,11 +257,10 @@ def materialize(source, destination, parent, architectures):
             os.chmod(directory, 0o700)
         shutil.rmtree(destination)
         raise
-    print(
+    log_stderr(
         f"Materialized {','.join(architectures)} runtime: retained {retained_files} files; "
         f"omitted {omitted} native images "
-        "(first 40 native paths logged)",
-        file=sys.stderr,
+        "(first 40 native paths logged)"
     )
 
 
@@ -393,11 +393,31 @@ def merge_materialized(source, destination):
             os.lchmod(output, stat.S_IMODE(entry.info.st_mode))
         for entry in reversed(added_directories):
             os.chmod(os.path.join(destination, *entry.parts), stat.S_IMODE(entry.info.st_mode))
-    print(f"Merged materialized runtime: added {len(incoming.keys() - existing.keys())} entries", file=sys.stderr)
+    log_stderr(f"Merged materialized runtime: added {len(incoming.keys() - existing.keys())} entries")
+
+
+def log_stderr(message):
+    sys.stderr.flush()
+    fd = sys.stderr.fileno()
+    data = f"{message}\n".encode()
+    view = memoryview(data)
+    while view:
+        try:
+            written = os.write(fd, view)
+        except BlockingIOError:
+            select.select([], [fd], [])
+            continue
+        if written <= 0:
+            raise OSError("Short write to stderr")
+        view = view[written:]
 
 
 if __name__ == "__main__":
     try:
+        try:
+            os.set_blocking(sys.stderr.fileno(), True)
+        except OSError:
+            pass
         if sys.platform == "darwin" and len(sys.argv) == 4 and sys.argv[1] == "--merge":
             merge_materialized(*sys.argv[2:])
         elif sys.platform != "darwin" or len(sys.argv) != 5 or sys.argv[4] not in ("arm64", "x86_64", "arm64,x86_64", "x86_64,arm64"):
